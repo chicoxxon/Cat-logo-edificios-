@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Catálogo de Campo — Arquitectura</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --blueprint: #16323F;
+    --blueprint-deep: #0E252F;
+    --cyan: #6FA8B8;
+    --paper: #E9E2CE;
+    --paper-dim: #D8CFB4;
+    --ink: #1B2229;
+    --stamp: #B23A2E;
+    --stamp-dim: #8C4A42;
+    --line: rgba(233,226,206,0.18);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--blueprint);color:var(--paper);font-family:'IBM Plex Mono',monospace;-webkit-font-smoothing:antialiased;}
+  ::selection{background:var(--stamp);color:var(--paper);}
+
+  header{
+    padding:18px 16px 14px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, var(--blueprint-deep), var(--blueprint));
+    position:sticky; top:0; z-index:500;
+  }
+  .eyebrow{font-size:11px; letter-spacing:0.14em; color:var(--cyan); text-transform:uppercase;}
+  h1{
+    font-family:'Source Serif 4', serif; font-weight:700; font-size:22px; margin:4px 0 0;
+    color:var(--paper); letter-spacing:0.01em;
+  }
+  h1 em{color:var(--stamp); font-style:normal;}
+
+  .tabs{display:flex; gap:0; margin-top:14px; border:1px solid var(--line); border-radius:2px; overflow:hidden;}
+  .tab{flex:1; text-align:center; padding:9px 6px; font-size:11px; letter-spacing:0.06em; text-transform:uppercase; cursor:pointer; color:var(--cyan); border-right:1px solid var(--line);}
+  .tab:last-child{border-right:none;}
+  .tab.active{background:var(--paper); color:var(--blueprint-deep); font-weight:600;}
+
+  main{padding:14px 16px 100px;}
+  section{display:none;}
+  section.active{display:block;}
+
+  #map{height:46vh; min-height:300px; border:1px solid var(--line); border-radius:2px;}
+  .map-hint{font-size:11px; color:var(--cyan); margin:8px 2px 14px; line-height:1.5;}
+
+  .btn{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:0.05em; text-transform:uppercase;
+    background:var(--stamp); color:var(--paper); border:none; padding:11px 16px; border-radius:2px;
+    cursor:pointer; font-weight:600;
+  }
+  .btn.secondary{background:transparent; border:1px solid var(--cyan); color:var(--cyan);}
+  .btn.block{width:100%; margin-top:8px;}
+  .btn:active{transform:translateY(1px);}
+  .btn:disabled{opacity:0.4; cursor:default;}
+
+  .row{display:flex; gap:8px;}
+
+  .placing-banner{
+    background:var(--stamp); color:var(--paper); padding:10px 12px; border-radius:2px; font-size:12px;
+    margin-bottom:10px; display:none; align-items:center; justify-content:space-between;
+  }
+  .placing-banner.show{display:flex;}
+
+  .card{
+    background:var(--paper); color:var(--ink); border-radius:2px; padding:14px; margin-bottom:10px;
+    position:relative; border-left:4px solid var(--stamp-dim);
+  }
+  .card.near{border-left-color:var(--stamp); box-shadow:0 0 0 1px var(--stamp);}
+  .card-top{display:flex; justify-content:space-between; align-items:flex-start; gap:8px;}
+  .card-title{font-family:'Source Serif 4', serif; font-weight:600; font-size:17px; line-height:1.25;}
+  .card-meta{font-size:11px; color:#5a5140; margin-top:3px; letter-spacing:0.02em;}
+  .card-dist{
+    font-size:10px; text-transform:uppercase; letter-spacing:0.08em; background:var(--blueprint-deep);
+    color:var(--cyan); padding:3px 7px; border-radius:2px; white-space:nowrap;
+  }
+  .card-dist.near{background:var(--stamp); color:var(--paper);}
+  .card-notes{font-size:12.5px; margin-top:8px; line-height:1.5; color:#3a3428;}
+  .card-actions{margin-top:10px; display:flex; gap:10px;}
+  .card-actions button{
+    background:none; border:none; font-family:inherit; font-size:11px; letter-spacing:0.05em; text-transform:uppercase;
+    color:#8c4a42; cursor:pointer; padding:0;
+  }
+
+  label{display:block; font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--cyan); margin:12px 0 5px;}
+  input, select, textarea{
+    width:100%; padding:9px 10px; border-radius:2px; border:1px solid var(--line); background:var(--blueprint-deep);
+    color:var(--paper); font-family:'IBM Plex Mono',monospace; font-size:13.5px;
+  }
+  textarea{min-height:70px; resize:vertical;}
+  input::placeholder, textarea::placeholder{color:#5c7a85;}
+
+  .filters{display:flex; gap:8px; margin-bottom:12px;}
+  .filters select{font-size:12px;}
+
+  .empty{font-size:12.5px; color:var(--cyan); padding:20px 4px; text-align:center; border:1px dashed var(--line); border-radius:2px;}
+
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(14,37,47,0.82); z-index:1000; display:none;
+    align-items:flex-end; justify-content:center;
+  }
+  .modal-backdrop.show{display:flex;}
+  .modal{
+    background:var(--blueprint); width:100%; max-width:480px; max-height:88vh; overflow-y:auto;
+    border-radius:8px 8px 0 0; padding:18px 18px 24px; border-top:1px solid var(--line);
+  }
+  .modal h2{font-family:'Source Serif 4',serif; font-size:18px; margin:0 0 2px;}
+  .modal .sub{font-size:11px; color:var(--cyan);}
+
+  .toast{
+    position:fixed; bottom:14px; left:16px; right:16px; background:var(--stamp); color:var(--paper);
+    padding:12px 14px; border-radius:2px; font-size:13px; z-index:1200; display:none; box-shadow:0 4px 14px rgba(0,0,0,0.4);
+  }
+  .toast.show{display:block;}
+
+  .stat-strip{display:flex; gap:8px; margin-bottom:14px;}
+  .stat{flex:1; border:1px solid var(--line); padding:10px; text-align:center; border-radius:2px;}
+  .stat b{display:block; font-family:'Source Serif 4',serif; font-size:20px; color:var(--paper);}
+  .stat span{font-size:9.5px; text-transform:uppercase; letter-spacing:0.06em; color:var(--cyan);}
+
+  .import-box{border:1px solid var(--line); border-radius:2px; padding:12px; margin-top:10px;}
+  .import-box p{font-size:11.5px; color:var(--cyan); line-height:1.5; margin:0 0 8px;}
+  code{background:var(--blueprint-deep); padding:1px 4px; border-radius:2px; font-size:11px;}
+
+  .watch-status{font-size:11.5px; color:var(--cyan); margin-top:8px; line-height:1.5;}
+  .watch-status.on{color:#8fd19e;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Catálogo de campo · Arquitectura moderna · edición privada (datos solo en este dispositivo)</div>
+  <h1>Pokedex de <em>Edificios</em></h1>
+  <div class="tabs">
+    <div class="tab active" data-tab="mapa">Mapa</div>
+    <div class="tab" data-tab="lista">Ficheros</div>
+    <div class="tab" data-tab="importar">Importar</div>
+  </div>
+</header>
+
+<main>
+
+  <section id="tab-mapa" class="active">
+    <div class="placing-banner" id="placingBanner">
+      <span>Toca el mapa para fijar el punto</span>
+      <button class="btn secondary" style="padding:6px 10px;" onclick="cancelPlacing()">Cancelar</button>
+    </div>
+    <div id="map"></div>
+    <div class="map-hint">Explora el mapa y toca un punto vacío para registrar una obra nueva ahí, o toca un marcador existente para ver su ficha.</div>
+    <button class="btn block" onclick="startPlacing()">+ Registrar edificio en este punto</button>
+
+    <div class="watch-status" id="watchStatus">Modo cercanía: apagado. Actívalo para recibir aviso cuando estés cerca de una obra registrada.</div>
+    <div class="row" style="margin-top:8px;">
+      <button class="btn secondary block" id="watchBtn" onclick="toggleWatch()">Activar modo cercanía</button>
+    </div>
+    <label style="margin-top:14px;">Radio de aviso (metros)</label>
+    <input type="number" id="radiusInput" value="150" min="20" max="2000" step="10">
+  </section>
+
+  <section id="tab-lista">
+    <div class="stat-strip">
+      <div class="stat"><b id="statTotal">0</b><span>Registradas</span></div>
+      <div class="stat"><b id="statAutores">0</b><span>Autores</span></div>
+      <div class="stat"><b id="statCerca">0</b><span>Cerca ahora</span></div>
+    </div>
+    <div class="filters">
+      <select id="filterAutor"><option value="">Autor: todos</option></select>
+      <select id="filterAnho"><option value="">Año/década: todos</option></select>
+    </div>
+    <div id="cardList"></div>
+    <button class="btn secondary block" style="margin-top:14px;" onclick="exportBackup()">Descargar respaldo (.json)</button>
+  </section>
+
+  <section id="tab-importar">
+    <div class="import-box">
+      <p>Pega aquí un GeoJSON exportado desde QGIS (capa de puntos). Se reconocen automáticamente campos como <code>nombre/name</code>, <code>autor/author/arquitecto</code>, <code>año/year/ano</code>, <code>estilo/movimiento</code>, <code>fuente/source</code>, <code>notas/notes</code> — no importa el idioma ni mayúsculas.</p>
+      <textarea id="geojsonInput" placeholder='{"type":"FeatureCollection","features":[...]}'></textarea>
+      <button class="btn block" onclick="importGeoJSON()">Importar puntos</button>
+      <div id="importResult" style="font-size:11.5px; color:var(--cyan); margin-top:8px;"></div>
+    </div>
+    <div class="import-box">
+      <p>Cómo exportar desde QGIS: clic derecho en tu capa → <code>Exportar → Guardar entidades como...</code> → formato <code>GeoJSON</code>. Los campos de atributos (autor, año, etc.) se traen tal cual.</p>
+    </div>
+  </section>
+
+</main>
+
+<div class="modal-backdrop" id="formBackdrop">
+  <div class="modal">
+    <h2>Nueva ficha</h2>
+    <div class="sub" id="formCoords"></div>
+    <label>Nombre de la obra</label>
+    <input id="fName" placeholder="Ej. Edificio López Serrano">
+    <label>Autor(a)</label>
+    <input id="fAuthor" placeholder="Ej. Ricardo Mira, Miguel Rosich">
+    <label>Año</label>
+    <input id="fYear" placeholder="Ej. 1932" inputmode="numeric">
+    <label>Estilo / movimiento</label>
+    <input id="fStyle" placeholder="Ej. Art Déco, Movimiento Moderno">
+    <label>Fuente bibliográfica</label>
+    <input id="fSource" placeholder="Ej. Registro DOCOMOMO Cuba">
+    <label>Notas</label>
+    <textarea id="fNotes" placeholder="Lo que quieras recordar de esta obra"></textarea>
+    <div class="row" style="margin-top:16px;">
+      <button class="btn secondary block" onclick="closeForm()">Cancelar</button>
+      <button class="btn block" onclick="saveBuilding()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="viewBackdrop">
+  <div class="modal" id="viewModalBody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+let buildings = [];
+let map, markersLayer;
+let placing = false;
+let pendingCoords = null;
+let watchId = null;
+let notified = {};
+
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===name));
+  document.querySelectorAll('main section').forEach(s=>s.classList.toggle('active', s.id==='tab-'+name));
+  if(name==='mapa' && map){ setTimeout(()=>map.invalidateSize(), 50); }
+  if(name==='lista'){ renderList(); }
+}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click', ()=>switchTab(t.dataset.tab)));
+
+function showToast(msg, ms=3200){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>el.classList.remove('show'), ms);
+}
+
+function haversine(lat1, lon1, lat2, lon2){
+  const R = 6371000;
+  const toRad = d => d*Math.PI/180;
+  const dLat = toRad(lat2-lat1), dLon = toRad(lon2-lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return R * 2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// Almacenamiento 100% local al dispositivo (IndexedDB). Nada de esto sale del teléfono.
+const IDB_NAME='pokedexEdificiosDB', IDB_STORE='kv';
+function idbOpen(){
+  return new Promise((resolve,reject)=>{
+    const req = indexedDB.open(IDB_NAME,1);
+    req.onupgradeneeded = ()=>{ req.result.createObjectStore(IDB_STORE); };
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = ()=>reject(req.error);
+  });
+}
+async function idbGet(key){
+  const db = await idbOpen();
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(IDB_STORE,'readonly');
+    const req = tx.objectStore(IDB_STORE).get(key);
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = ()=>reject(req.error);
+  });
+}
+async function idbSet(key,val){
+  const db = await idbOpen();
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(IDB_STORE,'readwrite');
+    tx.objectStore(IDB_STORE).put(val,key);
+    tx.oncomplete = ()=>resolve(true);
+    tx.onerror = ()=>reject(tx.error);
+  });
+}
+
+async function loadData(){
+  try{
+    const val = await idbGet('buildings');
+    buildings = val ? JSON.parse(val) : [];
+  }catch(e){ buildings = []; }
+  renderMarkers();
+  renderList();
+  populateFilters();
+}
+
+async function persist(){
+  try{ await idbSet('buildings', JSON.stringify(buildings)); }
+  catch(e){ showToast('No se pudo guardar. Intenta de nuevo.'); }
+}
+
+async function exportBackup(){
+  const blob = new Blob([JSON.stringify(buildings,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'respaldo-edificios.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function initMap(){
+  map = L.map('map', {zoomControl:true}).setView([23.13, -82.38], 12); // La Habana por defecto
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution:'&copy; OpenStreetMap', maxZoom:19
+  }).addTo(map);
+  markersLayer = L.layerGroup().addTo(map);
+
+  navigator.geolocation && navigator.geolocation.getCurrentPosition(pos=>{
+    map.setView([pos.coords.latitude, pos.coords.longitude], 14);
+  }, ()=>{}, {timeout:4000});
+
+  map.on('click', e=>{
+    if(placing){
+      pendingCoords = e.latlng;
+      openForm();
+    }
+  });
+}
+
+function startPlacing(){
+  placing = true;
+  document.getElementById('placingBanner').classList.add('show');
+  switchTab('mapa');
+}
+function cancelPlacing(){
+  placing = false;
+  document.getElementById('placingBanner').classList.remove('show');
+}
+
+function openForm(){
+  placing = false;
+  document.getElementById('placingBanner').classList.remove('show');
+  document.getElementById('formCoords').textContent =
+    pendingCoords.lat.toFixed(5)+', '+pendingCoords.lng.toFixed(5);
+  ['fName','fAuthor','fYear','fStyle','fSource','fNotes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('formBackdrop').classList.add('show');
+}
+function closeForm(){ document.getElementById('formBackdrop').classList.remove('show'); }
+
+async function saveBuilding(){
+  const name = document.getElementById('fName').value.trim();
+  if(!name){ showToast('Ponle un nombre a la obra.'); return; }
+  buildings.push({
+    id: Date.now().toString(36),
+    name,
+    author: document.getElementById('fAuthor').value.trim(),
+    year: document.getElementById('fYear').value.trim(),
+    style: document.getElementById('fStyle').value.trim(),
+    source: document.getElementById('fSource').value.trim(),
+    notes: document.getElementById('fNotes').value.trim(),
+    lat: pendingCoords.lat, lng: pendingCoords.lng
+  });
+  await persist();
+  renderMarkers(); renderList(); populateFilters();
+  closeForm();
+  showToast('Ficha guardada.');
+}
+
+function deleteBuilding(id){
+  buildings = buildings.filter(b=>b.id!==id);
+  persist();
+  renderMarkers(); renderList(); populateFilters();
+  document.getElementById('viewBackdrop').classList.remove('show');
+}
+
+function renderMarkers(){
+  markersLayer.clearLayers();
+  buildings.forEach(b=>{
+    const m = L.circleMarker([b.lat,b.lng], {
+      radius:8, color:'#B23A2E', weight:2, fillColor:'#E9E2CE', fillOpacity:0.9
+    }).addTo(markersLayer);
+    m.on('click', ()=>openView(b.id));
+  });
+}
+
+function openView(id){
+  const b = buildings.find(x=>x.id===id);
+  if(!b) return;
+  document.getElementById('viewModalBody').innerHTML = `
+    <h2>${escapeHtml(b.name)}</h2>
+    <div class="sub">${escapeHtml(b.author||'Autor no registrado')} ${b.year? '· '+escapeHtml(b.year):''}</div>
+    <div class="card-notes" style="margin-top:12px; color:var(--paper);">
+      ${b.style? '<div><strong>Estilo:</strong> '+escapeHtml(b.style)+'</div>':''}
+      ${b.source? '<div style="margin-top:6px;"><strong>Fuente:</strong> '+escapeHtml(b.source)+'</div>':''}
+      ${b.notes? '<div style="margin-top:6px;">'+escapeHtml(b.notes)+'</div>':''}
+    </div>
+    <div class="row" style="margin-top:16px;">
+      <button class="btn secondary block" onclick="document.getElementById('viewBackdrop').classList.remove('show')">Cerrar</button>
+      <button class="btn block" style="background:var(--stamp);" onclick="deleteBuilding('${b.id}')">Eliminar</button>
+    </div>
+  `;
+  document.getElementById('viewBackdrop').classList.add('show');
+}
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function populateFilters(){
+  const authors = [...new Set(buildings.map(b=>b.author).filter(Boolean))].sort();
+  const fa = document.getElementById('filterAutor');
+  fa.innerHTML = '<option value="">Autor: todos</option>' + authors.map(a=>`<option>${escapeHtml(a)}</option>`).join('');
+
+  const decades = [...new Set(buildings.map(b=>{
+    const y = parseInt(b.year); return isNaN(y)? null : Math.floor(y/10)*10;
+  }).filter(d=>d!==null))].sort((a,b)=>a-b);
+  const fy = document.getElementById('filterAnho');
+  fy.innerHTML = '<option value="">Año/década: todos</option>' + decades.map(d=>`<option value="${d}">${d}s</option>`).join('');
+}
+
+function currentPos(){ return window._lastPos || null; }
+
+function renderList(){
+  const authorF = document.getElementById('filterAutor').value;
+  const yearF = document.getElementById('filterAnho').value;
+  let list = buildings.filter(b=>{
+    if(authorF && b.author!==authorF) return false;
+    if(yearF){ const y=parseInt(b.year); if(isNaN(y) || Math.floor(y/10)*10 != yearF) return false; }
+    return true;
+  });
+
+  const pos = currentPos();
+  let cercaCount = 0;
+  const html = list.map(b=>{
+    let distHtml = '';
+    let nearClass = '';
+    if(pos){
+      const d = haversine(pos.lat,pos.lng,b.lat,b.lng);
+      const near = d <= (parseFloat(document.getElementById('radiusInput').value)||150);
+      if(near){ cercaCount++; nearClass='near'; }
+      distHtml = `<span class="card-dist ${near?'near':''}">${d<1000? Math.round(d)+' m' : (d/1000).toFixed(1)+' km'}</span>`;
+    }
+    return `<div class="card ${nearClass}" onclick="openView('${b.id}')">
+      <div class="card-top">
+        <div>
+          <div class="card-title">${escapeHtml(b.name)}</div>
+          <div class="card-meta">${escapeHtml(b.author||'Autor s/d')} ${b.year? '· '+escapeHtml(b.year):''} ${b.style? '· '+escapeHtml(b.style):''}</div>
+        </div>
+        ${distHtml}
+      </div>
+      ${b.notes? '<div class="card-notes">'+escapeHtml(b.notes)+'</div>':''}
+    </div>`;
+  }).join('');
+
+  document.getElementById('cardList').innerHTML = html || '<div class="empty">Aún no hay obras registradas. Ve a Mapa para añadir la primera, o a Importar para traer tu capa de QGIS.</div>';
+  document.getElementById('statTotal').textContent = buildings.length;
+  document.getElementById('statAutores').textContent = new Set(buildings.map(b=>b.author).filter(Boolean)).size;
+  document.getElementById('statCerca').textContent = cercaCount;
+}
+document.getElementById('filterAutor').addEventListener('change', renderList);
+document.getElementById('filterAnho').addEventListener('change', renderList);
+
+function toggleWatch(){
+  if(watchId){
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    document.getElementById('watchBtn').textContent = 'Activar modo cercanía';
+    document.getElementById('watchStatus').textContent = 'Modo cercanía: apagado.';
+    document.getElementById('watchStatus').classList.remove('on');
+    return;
+  }
+  if(!navigator.geolocation){ showToast('Este navegador no soporta geolocalización.'); return; }
+  if('Notification' in window && Notification.permission==='default'){
+    Notification.requestPermission();
+  }
+  watchId = navigator.geolocation.watchPosition(pos=>{
+    window._lastPos = {lat:pos.coords.latitude, lng:pos.coords.longitude};
+    checkProximity();
+    renderList();
+  }, err=>{
+    showToast('No se pudo obtener tu ubicación.');
+  }, {enableHighAccuracy:true, maximumAge:5000, timeout:10000});
+  document.getElementById('watchBtn').textContent = 'Desactivar modo cercanía';
+  document.getElementById('watchStatus').textContent = 'Modo cercanía: activo. Mantén esta página abierta mientras caminas.';
+  document.getElementById('watchStatus').classList.add('on');
+}
+
+function checkProximity(){
+  const pos = currentPos();
+  if(!pos) return;
+  const radius = parseFloat(document.getElementById('radiusInput').value)||150;
+  buildings.forEach(b=>{
+    const d = haversine(pos.lat,pos.lng,b.lat,b.lng);
+    if(d<=radius){
+      if(!notified[b.id]){
+        notified[b.id] = true;
+        const msg = `Estás cerca de "${b.name}"${b.author? ' — '+b.author:''}${b.year? ' ('+b.year+')':''}`;
+        showToast(msg, 5000);
+        if('Notification' in window && Notification.permission==='granted'){
+          new Notification('Obra cercana', {body: msg});
+        }
+      }
+    } else {
+      if(notified[b.id] && d > radius*1.5){ notified[b.id] = false; }
+    }
+  });
+}
+
+function guessField(props, candidates){
+  const keys = Object.keys(props);
+  for(const cand of candidates){
+    const k = keys.find(k=>k.toLowerCase().replace(/[^a-z]/g,'') === cand);
+    if(k) return props[k];
+  }
+  return '';
+}
+
+async function importGeoJSON(){
+  const raw = document.getElementById('geojsonInput').value.trim();
+  if(!raw){ showToast('Pega un GeoJSON primero.'); return; }
+  let data;
+  try{ data = JSON.parse(raw); }
+  catch(e){ document.getElementById('importResult').textContent = 'Error: el texto no es un JSON válido.'; return; }
+
+  const features = data.features || (data.type==='Feature' ? [data] : []);
+  if(!features.length){ document.getElementById('importResult').textContent = 'No se encontraron entidades (features) en el archivo.'; return; }
+
+  let added = 0;
+  features.forEach(f=>{
+    if(!f.geometry || f.geometry.type!=='Point') return;
+    const [lng, lat] = f.geometry.coordinates;
+    const p = f.properties || {};
+    buildings.push({
+      id: Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+      name: guessField(p,['nombre','name','titulo','title']) || 'Sin nombre',
+      author: guessField(p,['autor','author','arquitecto','architect']),
+      year: String(guessField(p,['ano','anho','year','fecha'])||''),
+      style: guessField(p,['estilo','movimiento','style','movement']),
+      source: guessField(p,['fuente','source','bibliografia','referencia']),
+      notes: guessField(p,['notas','notes','descripcion','description']),
+      lat, lng
+    });
+    added++;
+  });
+  await persist();
+  renderMarkers(); renderList(); populateFilters();
+  document.getElementById('importResult').textContent = `Se importaron ${added} punto(s).`;
+  document.getElementById('geojsonInput').value = '';
+  showToast(`${added} obra(s) importadas.`);
+}
+
+initMap();
+loadData();
+</script>
+</body>
+</html>
